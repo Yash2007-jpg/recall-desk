@@ -240,6 +240,9 @@ def memory_panel_html(conv: dict, mock: bool) -> str:
         f'<div class="rd-mem-head"><span class="rd-mem-title">Memory</span>'
         f'{badge("warn", "Mock") if mock else badge("ok", "Live", live=True)}</div>',
         '<div class="rd-note">What the agent recalled and stored, as reported by the backend.</div>',
+        f'<div class="rd-stats"><div><b>{sum(len(t.get("memories") or []) for t in turns)}</b><span>Recalled</span></div>'
+        f'<div><b>{sum(1 for t in turns if t.get("saved") is True)}</b><span>Saved</span></div>'
+        f'<div><b>{len(turns)}</b><span>Messages</span></div></div>',
         f'<div class="rd-status-row"><span class="k">Retrieval</span>{badge(rk, rl)}</div>',
         f'<div class="rd-status-row"><span class="k">Retention</span>{badge(sk, sl)}</div>',
     ]
@@ -284,7 +287,12 @@ def render_message(msg: dict):
             st.markdown(msg["content"])
         if msg["role"] == "assistant" and msg.get("mode"):
             lat = f' · {msg["latency"]:.1f}s' if msg.get("latency") else ""
-            st.markdown(f'<div class="rd-msg-meta">{"MOCK reply" if msg["mode"] == "mock" else "Live reply"}{lat}</div>',
+            n = msg.get("n_mem")
+            chip = ""
+            if n is not None:
+                chip = (f'<span class="rd-chip info">🧠 Used {n} memor{"y" if n == 1 else "ies"}</span>' if n
+                        else '<span class="rd-chip">No memories used</span>')
+            st.markdown(f'<div class="rd-msg-meta">{chip}<span>{"MOCK reply" if msg["mode"] == "mock" else "Live reply"}{lat}</span></div>',
                         unsafe_allow_html=True)
 
 
@@ -377,8 +385,13 @@ with chat_col:
                     'All memory data shown comes from the backend.</div>', unsafe_allow_html=True)
 
     if not conv["messages"] and not prompt:
-        st.markdown('<div class="rd-empty"><b>No messages yet</b>Describe the customer’s problem below. '
-                    'The agent recalls past context and stores new details.</div>', unsafe_allow_html=True)
+        st.markdown('<div class="rd-empty"><div class="rd-empty-icon">🧠</div><b>How can RecallDesk help?</b>'
+                    'Describe the problem below, or try a starter. The agent recalls past context '
+                    'and stores new details.</div>', unsafe_allow_html=True)
+        starters = ["My laptop keeps overheating", "My Wi-Fi keeps dropping", "An app crashes when I open it"]
+        for col, text in zip(st.columns(len(starters)), starters):
+            col.button(text, key=f"starter_{text}", use_container_width=True,
+                       on_click=lambda t=text: st.session_state.update(pending_prompt=t))
     for m in conv["messages"]:
         render_message(m)
 
@@ -405,7 +418,8 @@ with chat_col:
                                      "error": True, "failed": True})
         else:
             conv["messages"].append({"role": "assistant", "content": turn["reply"], "mode": mode,
-                                     "latency": turn["latency"]})
+                                     "latency": turn["latency"],
+                                     "n_mem": len(turn["memories"]) if turn.get("memories") is not None else None})
         st.rerun()  # redraw chat in order, with the updated memory panel
 
 with mem_col:
