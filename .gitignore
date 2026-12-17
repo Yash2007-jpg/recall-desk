@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.streamlit/secrets.toml
+*.pem
+*.key
+.DS_Store
