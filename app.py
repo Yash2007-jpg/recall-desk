@@ -103,7 +103,8 @@ def normalise_memory(item) -> dict:
         cat = CATEGORY_ALIASES.get(cat, cat)
         score = item.get("score") if item.get("score") is not None else item.get("relevance")
         return {"text": text, "category": cat if cat in CATEGORY_LABELS else "", "score": score}
-    return {"text": str(item), "category": "", "score": None}
+    text = re.sub(r"\s*\|\s*Involving:.*$", "", str(item)).strip()  # Hindsight appends entity tags
+    return {"text": text or str(item), "category": "", "score": None}
 
 
 def call_backend(chat_fn, customer_id: str, message: str, history: list[dict]) -> dict:
