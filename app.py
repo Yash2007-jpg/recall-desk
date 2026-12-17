@@ -214,7 +214,9 @@ def retention_status(turn: dict | None) -> tuple[str, str, str]:
     if turn.get("saved") is True:
         return "ok", "Memory saved", ""
     if turn.get("saved") is False:
-        return "err", "Memory operation failed", str(turn.get("memory_error") or "Backend reported memory_saved = False.")
+        if turn.get("memory_error"):
+            return "err", "Memory operation failed", str(turn["memory_error"])
+        return "warn", "Not saved", "Backend reported memory_saved = False: either nothing new to store, or the save failed."
     return "warn", "Memory unavailable", "Backend did not report a retention status."
 
 
